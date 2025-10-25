@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PLÜTÜS Terminal App - Game Hub</title>
+<style>
+html, body {margin:0;padding:0;height:100%;background:black;font-family:"Courier New", monospace;color:#00ff80;overflow:hidden;}
+canvas {position:fixed;top:0;left:0;z-index:0;}
+.app {position:relative; z-index:2; height:100%; display:flex; justify-content:center; align-items:center;}
+.terminal {background:rgba(0,20,0,0.7);border:1px solid #00ff80;box-shadow:0 0 20px #00ff80;border-radius:10px;width:600px;max-width:90%;padding:30px;text-align:left;position:relative;}
+.line {opacity:0;animation:type 0.8s steps(20,end) forwards;}
+@keyframes type {from{width:0;opacity:1;} to{width:100%;opacity:1;}}
+.buttons {text-align:center;margin-top:20px;}
+button {background:transparent;border:1px solid #00ff80;color:#00ff80;padding:10px 30px;margin:5px;cursor:pointer;border-radius:5px;transition:all 0.2s ease;font-family:inherit;}
+button:hover {background:#00ff80;color:black;box-shadow:0 0 10px #00ff80;}
+.hidden {display:none;}
+.title {text-align:center;color:#00ff80;font-size:1.3em;text-shadow:0 0 10px #00ff80;margin-bottom:10px;}
+input {background:black;border:1px solid #00ff80;color:#00ff80;padding:8px;font-family:inherit;width:80%;margin-top:10px;border-radius:5px;}
+#timer {position:absolute;top:5px;right:15px;font-size:1em;}
+.flash {animation: flash 0.3s; }
+@keyframes flash {0%{background:#00ff80;color:black;}50%{background:black;color:#00ff80;}100%{background:#00ff80;color:black;}}
+.pop {animation: pop 0.2s;}
+@keyframes pop {0%{transform:scale(1);}50%{transform:scale(1.5);}100%{transform:scale(1);}}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="app">
+  <div class="terminal">
+    <div class="title">[(☪)] PLUTUS MATRIX TERMINAL [(☪)]</div>
+    <div id="timer"></div>
+    <div id="output">
+      <div class="line hidden">Initializing system...</div>
+      <div class="line hidden">Connecting neural interface...</div>
+      <div class="line hidden">Access granted.</div>
+      <div class="line hidden">“ Yurtta sulh, cihanda sulh. ”</div>
+      <div class="line hidden">Peace at home, peace in the world.</div>
+      <div class="line hidden">- Mustafa Kemal Atatürk</div>
+      <div class="line hidden">[(☪) PLUTUS TEAM (☪)]</div>
+    </div>
+    <div class="buttons">
+      <button id="startBtn">Start</button>
+      <button id="gamesBtn">Games</button>
+      <button id="infoBtn">Info</button>
+      <button id="exitBtn">Exit</button>
+    </div>
+  </div>
+</div>
+
+<audio id="bgm" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2023/03/28/audio_7dbdd2a894.mp3?filename=synthwave-loop-141157.mp3" type="audio/mp3">
+</audio>
+
+<!-- Ses efektleri -->
+<audio id="correctSfx"><source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_3d4a86d64d.mp3?filename=correct-1-4607.mp3" type="audio/mp3"></audio>
+<audio id="wrongSfx"><source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_4a97c7b3c6.mp3?filename=wrong-2-4610.mp3" type="audio/mp3"></audio>
+<audio id="clickSfx"><source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_0d3d20f448.mp3?filename=click-4661.mp3" type="audio/mp3"></audio>
+<audio id="winSfx"><source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_83ee6823db.mp3?filename=success-4615.mp3" type="audio/mp3"></audio>
+
+<script>
+// MATRIX YAĞMURU
+const canvas=document.getElementById("matrix");
+const ctx=canvas.getContext("2d");
+canvas.height=window.innerHeight; canvas.width=window.innerWidth;
+const chars="プルータスは最高です"; const fontSize=14;
+const columns=canvas.width/fontSize;
+const drops=Array(Math.floor(columns)).fill(1);
+function drawMatrix(){
+  ctx.fillStyle="rgba(0,0,0,0.05)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#00ff80"; ctx.font=fontSize+"px monospace";
+  drops.forEach((y,index)=>{
+    const text=chars.charAt(Math.floor(Math.random()*chars.length));
+    ctx.fillText(text,index*fontSize,y*fontSize);
+    if(y*fontSize>canvas.height && Math.random()>0.975) drops[index]=0;
+    drops[index]++;
+  });
+}
+setInterval(drawMatrix,40);
+
+// TERMINAL
+const startBtn=document.getElementById("startBtn");
+const gamesBtn=document.getElementById("gamesBtn");
+const infoBtn=document.getElementById("infoBtn");
+const exitBtn=document.getElementById("exitBtn");
+const lines=document.querySelectorAll(".line");
+const audio=document.getElementById("bgm");
+const output=document.getElementById("output");
+const timerEl=document.getElementById("timer");
+
+// Ses efektleri
+const correctSfx=document.getElementById("correctSfx");
+const wrongSfx=document.getElementById("wrongSfx");
+const clickSfx=document.getElementById("clickSfx");
+const winSfx=document.getElementById("winSfx");
+
+// Skor
+let totalScore=parseInt(localStorage.getItem("plutusScore")||0);
+function updateScore(pts){totalScore+=pts; localStorage.setItem("plutusScore",totalScore); flashTerminal();}
+
+// Flash efekt
+function flashTerminal(){output.classList.add("flash"); setTimeout(()=>output.classList.remove("flash"),300);}
+
+// Başlangıç animasyonu
+startBtn.addEventListener("click",()=>{
+  audio.play();
+  let delay=0; lines.forEach((line)=>{
+    setTimeout(()=>line.classList.remove("hidden"),delay);
+    delay+=800;
+  });
+});
+infoBtn.addEventListener("click",()=>{alert("PLUTUS Terminal\nCoded by PLÜTÜS — 2025");});
+exitBtn.addEventListener("click",()=>{if(confirm("Çıkmak istediğine emin misin?")) window.close();});
+
+// Oyun Menüsü
+gamesBtn.addEventListener("click",()=>{
+  output.innerHTML=`
+    <div>=== MINI GAME TERMINAL ===</div>
+    <button onclick="launchGame('guess')">🎯 Sayı Tahmin Oyunu</button>
+    <button onclick="launchGame('hack')">💣 Şifre Kırma Oyunu</button>
+    <button onclick="launchGame('quiz')">🧠 Bilgi Yarışması</button>
+    <button onclick="launchGame('matrix')">⚡ Matrix Tıklama Oyunu</button>
+    <button onclick="launchGame('story')">💬 Metin Macera</button>
+    <button onclick="showLeaderboard()">🏆 Leaderboard</button>
+    <button onclick="goHome()">⬅ Ana Menü</button>
+  `;
+});
+
+// Ana Menü
+function goHome(){location.reload();}
+
+// Zaman sayacı
+let gameTimer, timeLeft;
+function startTimer(seconds,callback){
+  clearInterval(gameTimer);
+  timeLeft=seconds;
+  timerEl.textContent=`Süre: ${timeLeft}s`;
+  gameTimer=setInterval(()=>{
+    timeLeft--;
+    timerEl.textContent=`Süre: ${timeLeft}s`;
+    if(timeLeft<=0){clearInterval(gameTimer); timerEl.textContent="Süre doldu!"; callback();}
+  },1000);
+}
+function stopTimer(){clearInterval(gameTimer); timerEl.textContent="";}
+
+// Oyun Launch
+window.launchGame=function(type){clickSfx.play();
+  if(type==="guess") startGuessGame();
+  else if(type==="hack") startHackGame();
+  else if(type==="quiz") startQuizGame();
+  else if(type==="matrix") startMatrixClickGame();
+  else if(type==="story") startStoryGame();
+};
+
+// 🎯 Sayı Tahmin
+function startGuessGame(){
+  const num=Math.floor(Math.random()*100)+1;
+  output.innerHTML=`
+    <div>1-100 arasında bir sayı tuttum. Tahmin et!</div>
+    <input id="guessInput" placeholder="Tahminini yaz...">
+    <button onclick="checkGuess(${num})">Tahmin Et</button>
+    <div id="result"></div>
+    <button onclick="goHome()">⬅ Geri</button>
+  `;
+  startTimer(60,()=>document.getElementById("result").textContent="⏰ Süre doldu! 0 Puan");
+}
+window.checkGuess=function(num){
+  const val=parseInt(document.getElementById("guessInput").value);
+  const result=document.getElementById("result");
+  if(val===num){result.textContent="✅ Doğru tahmin! +10 Puan";correctSfx.play();updateScore(10); stopTimer();}
+  else if(val<num){result.textContent="📉 Daha büyük bir sayı dene!";wrongSfx.play();}
+  else {result.textContent="📈 Daha küçük bir sayı dene!";wrongSfx.play();}
+};
+
+// 💣 Hack
+function startHackGame(){
+  const password=["PLUTUS","MATRIX","TERMINAL"][Math.floor(Math.random()*3)];
+  output.innerHTML=`
+    <div>Şifrelenmiş sistemi çöz!</div>
+    <input id="hackInput" placeholder="Şifreyi yaz...">
+    <button onclick="checkHack('${password}')">Giriş</button>
+    <div id="hackResult"></div>
+    <button onclick="goHome()">⬅ Geri</button>
+  `;
+  startTimer(60,()=>document.getElementById("hackResult").textContent="⏰ Süre doldu! 0 Puan");
+}
+window.checkHack=function(pwd){
+  const val=document.getElementById("hackInput").value.toUpperCase();
+  const res=document.getElementById("hackResult");
+  if(val===pwd){res.textContent="🔓 Erişim Sağlandı! +15 Puan";correctSfx.play();updateScore(15); stopTimer();}
+  else{res.textContent="⛔ Yanlış Şifre!";wrongSfx.play();}
+};
+
+// 🧠 Quiz
+function startQuizGame(){
+  const q=[
+    {q:"Atatürk'ün doğum yılı nedir?",a:"1881"},
+    {q:"Türkiye'nin başkenti?",a:"ANKARA"},
+    {q:"Matrix'te Neo'nun gerçek adı nedir?",a:"THOMAS ANDERSON"}
+  ];
+  let index=0;
+  output.innerHTML=`
+    <div id="quizQ">${q[index].q}</div>
+    <input id="quizA" placeholder="Cevabını yaz...">
+    <button onclick="checkQuiz()">Gönder</button>
+    <div id="quizRes"></div>
+    <button onclick="goHome()">⬅ Geri</button>
+  `;
+  startTimer(60,()=>document.getElementById("quizRes").textContent="⏰ Süre doldu! 0 Puan");
+  window.checkQuiz=function(){
+    const val=document.getElementById("quizA").value.toUpperCase();
+    const res=document.getElementById("quizRes");
+    if(val===q[index].a){res.textContent="✅ Doğru! +5 Puan";correctSfx.play();updateScore(5);index++;
+      if(index<q.length){document.getElementById("quizQ").textContent=q[index].q;document.getElementById("quizA").value="";}
+      else{res.textContent="🏆 Tüm soruları bildin! +5 Puan";winSfx.play();updateScore(5); stopTimer();}
+    } else{res.textContent="❌ Yanlış!";wrongSfx.play();}
+  };
+}
+
+// ⚡ Matrix Tıklama
+function startMatrixClickGame(){
+  let score=0;
+  output.innerHTML=`
+    <div>Tıklanabilir yeşil harfleri yakala!</div>
+    <div id="matrixArea" style="height:200px;position:relative;border:1px solid #00ff80;margin-top:10px;"></div>
+    <div>Puan: <span id="score">0</span></div>
+    <button onclick="goHome()">⬅ Geri</button>
+  `;
+  startTimer(60,()=>alert("⏰ Süre doldu! Tıklama oyunu bitti."));
+  const area=document.getElementById("matrixArea");
+  function spawn(){
+    const el=document.createElement("div");
+    el.textContent=chars.charAt(Math.floor(Math.random()*chars.length));
+    el.style.position="absolute"; el.style.left=Math.random()*90+"%"; el.style.top=Math.random()*90+"%";
+    el.style.color="#00ff80"; el.style.cursor="pointer"; el.classList.add("pop");
+    el.onclick=()=>{score++;document.getElementById("score").textContent=score;clickSfx.play();updateScore(1);el.remove();};
+    area.appendChild(el);
+    setTimeout(()=>el.remove(),1500);
+  }
+  setInterval(spawn,700);
+}
+
+// 💬 Metin Macera
+function startStoryGame(){
+  let step=0;
+  const story=[
+    {t:"Sanal terminale giriş yaptın. Kapı kilitli. Ne yaparsın?", o:["Şifreyi çöz","Kapıyı kır"]},
+    {t:"Şifreyi çözmeyi denedin... Başardın! Matrix'e erişim sağlandı.", o:["Devam et"]},
+    {t:"Sistemi kontrol altına aldın. PLÜTÜS artık senin!", o:["Bitir"]}
+  ];
+  function render(){
+    const s=story[step];
+    output.innerHTML=`<div>${s.t}</div>`+s.o.map((opt,i)=>`<button onclick="choose(${i})">${opt}</button>`).join("")+`<button onclick="goHome()">⬅ Geri</button>`;
+  }
+  window.choose=function(i){
+    step++;
+    if(step<story.length) render();
+    else{output.innerHTML="<div>🏁 Görev tamamlandı, ajan! +20 Puan</div><button onclick='goHome()'>Ana Menü</button>";winSfx.play();updateScore(20); stopTimer();}
+  };
+  render();
+}
+
+// 🏆 Leaderboard
+function showLeaderboard(){
+  const fake=[{n:"PLÜTÜS",s:125},{n:"ALEX",s:90},{n:"MIA",s:80},{n:"ZARA",s:70},{n:"YOU",s:totalScore}];
+  fake.sort((a,b)=>b.s-a.s);
+  output.innerHTML="<div>=== LEADERBOARD ===</div>"+fake.map(f=>`<div>${f.n} — ${f.s} Puan</div>`).join("")+`<button onclick="goHome()">⬅ Geri</button>`;
+}
+
+
+// Resize
+window.addEventListener("resize",()=>{canvas.height=window.innerHeight;canvas.width=window.innerWidth;});
+</script>
+</body>
+</html>
+
